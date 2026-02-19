@@ -1,121 +1,103 @@
-# Chat Navigator v3.0 для SillyTavern
+# Chat Navigator for SillyTavern
 
-![Version](https://img.shields.io/badge/version-3.0.0-blue)
-![SillyTavern](https://img.shields.io/badge/SillyTavern-Extension-purple)
+A compact extension for navigating long chats in SillyTavern with ease.
 
-Компактное расширение для удобной навигации по длинным чатам в SillyTavern.
+## ✨ Features
 
-## 🎯 Возможности
+- 📄 **Page Navigation** - Shows ONLY 50 messages at a time
+- 🔢 **Jump to Message** - Instant navigation to any message number
+- ⏪⏩ **Quick Navigation** - Jump to start/end with one click
+- 🎨 **Compact Panel** - Styled like Chat Tracker
+- 🔄 **Collapsible** - Minimizes to a small icon
+- 🖱️ **Draggable** - Move the panel anywhere
+- ⌨️ **Hotkeys** - Keyboard shortcuts for navigation
+- 💡 **Highlight** - Smooth animation when jumping to messages
 
-- 📄 **Постраничная навигация** - показывает ТОЛЬКО 50 сообщений за раз
-- 🔢 **Переход к сообщению** - мгновенный переход по номеру
-- ⏪⏩ **Быстрые переходы** - в начало/конец чата
-- 🎨 **Компактная панель** - в стиле Chat Tracker
-- 🔄 **Сворачивание** - превращается в иконку
-- 🖱️ **Перетаскивание** - можно двигать панель
-- ⌨️ **Горячие клавиши** - Ctrl + стрелки
-- 💡 **Подсветка** - анимация при переходе
+## ❗ Why You Need This
 
-## ❗ Зачем это нужно?
+**Problem:** SillyTavern accumulates messages when scrolling:
+- Shows 200-250 → 150-250 → 100-250 (keeps adding)
+- Lags on large chats (1000+ messages)
+- Difficult to re-read old conversations
 
-**Проблема:** SillyTavern накапливает сообщения при прокрутке
-- 200-250 → 150-250 → 100-250 (постоянно добавляет)
-- Тормозит на больших чатах (1000+ сообщений)
+**Solution:** Chat Navigator replaces instead of accumulating:
+- Shows 200-250 → 150-200 → 100-150 (only 50 messages)
+- Fast performance regardless of chat size
+- Easy navigation through entire chat history
 
-**Решение:** Chat Navigator заменяет, а не добавляет
-- 200-250 → 150-200 → 100-150 (только 50 сообщений)
-- Быстро работает на любом количестве сообщений
-
-## 📥 Установка
-
-### Способ 1: Вручную
-
-1. Скачайте `chat-navigator.zip`
-2. Распакуйте в:
-   ```
-   SillyTavern/public/scripts/extensions/third-party/chat-navigator/
-   ```
-3. Перезапустите SillyTavern
-
-### Способ 2: Через Git
-
-```bash
-cd SillyTavern/public/scripts/extensions/third-party/
-git clone https://github.com/yourusername/st-chat-navigator.git chat-navigator
-```
-
-## 🎮 Использование
-
-### Интерфейс
-
-Справа вверху появится компактная панель:
+### Interface
 
 ```
 ┌─────────────────┐
-│ 🧭        ▼     │  ← Свернуть
+│ 🧭        ▼     │  ← Collapse button
 ├─────────────────┤
-│ НАВИГАТОР  ВЫКЛ │  ← Вкл/выкл
+│ NAVIGATOR   OFF │  ← Toggle on/off
 ├─────────────────┤
-│ Сообщения       │
-│   201-250/1000  │  ← Позиция
+│ Messages        │
+│   201-250/1000  │  ← Current position
 ├─────────────────┤
-│ Страница        │
-│      5/20       │  ← Страница
+│ Page            │
+│      5/20       │  ← Current page
 ├─────────────────┤
-│ НАВИГАЦИЯ       │
-│ ⏮ ◀ ▶ ⏭       │  ← Кнопки
+│ NAVIGATION      │
+│ ⏮ ◀ ▶ ⏭       │  ← Navigation buttons
 ├─────────────────┤
-│ ПЕРЕЙТИ К №     │
-│ [123] →         │  ← Переход
+│ JUMP TO #       │
+│ [123] →         │  ← Jump to message
 └─────────────────┘
 ```
 
-### Основные действия
+### Main Actions
 
-1. **Включить** - нажмите "ВЫКЛ" → станет "ВКЛ"
-2. **Листать** - кнопки ⏮◀▶⏭
-3. **Перейти** - введите номер, нажмите →
-4. **Свернуть** - нажмите ▼ (станет иконкой)
-5. **Переместить** - тащите мышкой
+1. **Turn On** - Click "OFF" → becomes "ON"
+2. **Navigate** - Use buttons ⏮◀▶⏭
+3. **Jump** - Enter message number, click →
+4. **Collapse** - Click ▼ (becomes small icon)
+5. **Move** - Drag the panel anywhere
 
-### Горячие клавиши
+### Hotkeys
 
-- `Ctrl + ←` - Предыдущая страница
-- `Ctrl + →` - Следующая страница
-- `Ctrl + Home` - В начало
-- `Ctrl + End` - В конец
+- `Ctrl + ←` - Previous page
+- `Ctrl + →` - Next page
+- `Ctrl + Home` - Jump to start
+- `Ctrl + End` - Jump to end
 
-## ⚙️ Настройка
+## 📋 Usage Examples
 
-Изменить количество сообщений на странице в `index.js`:
+### Example 1: Re-read Chat Beginning
+
+You have a 2000-message chat and want to re-read from the start:
+
+1. Turn on Navigator (OFF → ON)
+2. Click ⏮ (jump to start)
+3. Read messages 1-50
+4. Press ▶ for next pages
+
+### Example 2: Find Specific Moment
+
+You remember something important around message #750:
+
+1. Turn on Navigator
+2. Enter `750` in the field
+3. Press → or Enter
+4. Message #750 will be highlighted for 2 seconds
+
+## ⚙️ Configuration
+
+### Change Messages Per Page
+
+Open `index.js` and modify:
 
 ```javascript
-const MESSAGES_PER_PAGE = 50; // Измените на нужное
+const MESSAGES_PER_PAGE = 50; // Change to desired number
 ```
 
-## 🎨 Дизайн
+For example: `MESSAGES_PER_PAGE = 100` for 100 messages per page.
 
-- Полупрозрачный фон с размытием
-- Тёмная/светлая тема (автоматически)
-- Компактный размер (200x~300px)
-- Плавные анимации
 
-## 📝 Changelog
+## 🙏 Acknowledgments
 
-### v3.0.0 (2024-02-12)
-- 🎨 Полностью новый дизайн в стиле Chat Tracker
-- 🖱️ Добавлено перетаскивание панели
-- 📦 Компактный размер
-- 🔄 Улучшенное сворачивание
-- 🎭 Поддержка светлой темы
+- **Interface inspired by:** [Chat Tracker](https://github.com/SunKatz05/Chat-Tracker-ST) by Sunrize
 
-## 📄 Лицензия
 
-MIT License
-
----
-
-**Автор:** Custom  
-**Вдохновлено:** Chat Tracker by Sunrize
-
-Приятного использования! 🚀
+Enjoy! 🚀
