@@ -1,0 +1,12 @@
+{
+  "display_name": "Chat Navigator",
+  "loading_order": 100,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "Custom",
+  "version": "3.0.1",
+  "homePage": "https://github.com/yourusername/st-chat-navigator",
+  "auto_update": true
+}
