@@ -7,7 +7,6 @@
     let currentPage = 0;
     let totalMessages = 0;
     let rendering = false;
-    let generationRunning = false;
     let isNavigatorActive = false;
     let isCollapsed = false;
     
@@ -32,7 +31,7 @@
     }
 
     function canNavigate() {
-        if (rendering || generationRunning || $('#mes_stop').is(':visible')) return false;
+        if (rendering || $('#mes_stop').is(':visible')) return false;
         if (hasOpenEditor()) {
             toastr.warning('Сначала сохраните или отмените редактирование сообщения');
             return false;
@@ -58,10 +57,10 @@
             for (let index = startIndex; index < endIndex; index++) {
                 context.addOneMessage(messages[index], { forceId: index, scroll: false, showSwipes: false });
             }
-            // The core marks the last rendered element as last_mes, even on historical pages.
+            context.swipe?.refresh?.(true, false);
+            // Historical pages must not expose generation controls for their last visible message.
             if (endIndex < totalMessages) $('#chat .mes').removeClass('last_mes');
             $('#chat').toggleClass('chat-navigator-historical', endIndex < totalMessages);
-            context.swipe?.refresh?.(true, false);
             updateNavigatorInfo(startIndex, endIndex);
             $('#chat').scrollTop(scrollToEnd ? $('#chat')[0].scrollHeight : 0);
             return true;
@@ -81,7 +80,7 @@
         const totalPages = Math.ceil(totalMessages / MESSAGES_PER_PAGE);
         currentPage = Math.floor(start / MESSAGES_PER_PAGE);
         
-        $('#nav-info-value').text(`${totalMessages ? start + 1 : 0}-${end} / ${totalMessages}`);
+        $('#nav-info-value').text(`${start}–${Math.max(start, end - 1)} / ${totalMessages}`);
         $('#nav-page-value').text(`${currentPage + 1} / ${totalPages}`);
         
         $('#nav-prev').prop('disabled', start === 0);
@@ -117,7 +116,7 @@
 
     function goToMessage(messageNumber) {
         totalMessages = getAllMessages().length;
-        const messageIndex = messageNumber - 1;
+        const messageIndex = messageNumber;
         
         if (!Number.isInteger(messageIndex) || messageIndex < 0 || messageIndex >= totalMessages) {
             toastr.error(`Сообщение #${messageNumber} не существует`);
@@ -200,15 +199,11 @@
         };
         on('CHAT_CHANGED', () => {
             resetNavigatorState();
-            generationRunning = false;
         });
         on('GENERATION_STARTED', async (_type, _options, dryRun) => {
             if (dryRun) return;
-            generationRunning = true;
             if (isNavigatorActive) await deactivateNavigator({ force: true });
         });
-        on('GENERATION_ENDED', () => { generationRunning = false; });
-        on('GENERATION_STOPPED', () => { generationRunning = false; });
         // If a message is sent or removed by another extension, restore the normal view.
         on('MESSAGE_SENT', async () => {
             if (isNavigatorActive) await deactivateNavigator({ force: true });
@@ -352,7 +347,7 @@
                         <div class="nav-goto-group">
                             <span class="nav-goto-label">Перейти к №</span>
                             <div class="nav-goto-box">
-                                <input type="number" id="nav-goto-input" class="nav-goto-input" placeholder="123" min="1">
+                                <input type="number" id="nav-goto-input" class="nav-goto-input" placeholder="123" min="0">
                                 <button id="nav-goto-btn" class="nav-goto-btn">
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </button>
@@ -402,8 +397,9 @@
         
         // Переход к сообщению
         $('#nav-goto-btn').on('click', () => {
-            const messageNumber = parseInt($('#nav-goto-input').val());
-            if (messageNumber) {
+            const value = String($('#nav-goto-input').val()).trim();
+            const messageNumber = Number(value);
+            if (value !== '' && Number.isInteger(messageNumber)) {
                 goToMessage(messageNumber);
                 $('#nav-goto-input').val('');
             }
