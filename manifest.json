@@ -6,7 +6,7 @@
   "js": "index.js",
   "css": "style.css",
   "author": "Custom",
-  "version": "3.0.1",
-  "homePage": "https://github.com/yourusername/st-chat-navigator",
+  "version": "3.1.0",
+  "homePage": "https://github.com/whitewolf1223/chat-navigator",
   "auto_update": true
 }
