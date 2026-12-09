@@ -6,7 +6,8 @@
     
     let currentPage = 0;
     let totalMessages = 0;
-    let originalMessages = [];
+    let rendering = false;
+    let generationRunning = false;
     let isNavigatorActive = false;
     let isCollapsed = false;
     
@@ -26,72 +27,61 @@
         return context.chat || [];
     }
 
-    function displayMessageRange(startIndex, endIndex) {
-        const context = SillyTavern.getContext();
-        
-        if (originalMessages.length === 0) {
-            originalMessages = [...getAllMessages()];
-        }
-
-        totalMessages = originalMessages.length;
-        
-        startIndex = Math.max(0, startIndex);
-        endIndex = Math.min(totalMessages, endIndex);
-        
-        const messagesToShow = originalMessages.slice(startIndex, endIndex);
-        
-        context.chat = messagesToShow;
-        $('#chat').empty();
-        
-        messagesToShow.forEach((message, index) => {
-            const actualIndex = startIndex + index;
-            addMessageToChat(message, actualIndex);
-        });
-
-        updateNavigatorInfo(startIndex, endIndex);
+    function hasOpenEditor() {
+        return $('#chat .edit_textarea, #chat .reasoning_edit_textarea, #chat .mes_edit_buttons:visible').length > 0;
     }
 
-    function addMessageToChat(message, index) {
-        const messageDiv = document.createElement('div');
-        messageDiv.classList.add('mes');
-        
-        if (message.is_user) {
-            messageDiv.classList.add('user');
-        } else {
-            messageDiv.classList.add('character');
+    function canNavigate() {
+        if (rendering || generationRunning || $('#mes_stop').is(':visible')) return false;
+        if (hasOpenEditor()) {
+            toastr.warning('Сначала сохраните или отмените редактирование сообщения');
+            return false;
         }
-        
-        messageDiv.setAttribute('data-message-index', index);
-        
-        const messageNumber = document.createElement('div');
-        messageNumber.classList.add('message-number');
-        messageNumber.textContent = `#${index + 1}`;
-        messageDiv.appendChild(messageNumber);
-        
-        const nameBlock = document.createElement('div');
-        nameBlock.classList.add('mes_block');
-        const nameDiv = document.createElement('div');
-        nameDiv.classList.add('ch_name');
-        nameDiv.textContent = message.name || (message.is_user ? 'You' : 'Character');
-        nameBlock.appendChild(nameDiv);
-        messageDiv.appendChild(nameBlock);
-        
-        const textBlock = document.createElement('div');
-        textBlock.classList.add('mes_block');
-        const textDiv = document.createElement('div');
-        textDiv.classList.add('mes_text');
-        textDiv.innerHTML = message.mes || '';
-        textBlock.appendChild(textDiv);
-        messageDiv.appendChild(textBlock);
-        
-        $('#chat').append(messageDiv);
+        return true;
+    }
+
+    function displayMessageRange(startIndex, endIndex, scrollToEnd = false) {
+        if (!isNavigatorActive || !canNavigate()) return false;
+        const context = SillyTavern.getContext();
+        const messages = context.chat;
+        if (typeof context.addOneMessage !== 'function') {
+            toastr.error('Эта версия SillyTavern не поддерживает штатную отрисовку сообщений');
+            return false;
+        }
+        totalMessages = messages.length;
+        startIndex = Math.max(0, Math.min(startIndex, Math.max(0, totalMessages - 1)));
+        endIndex = Math.min(totalMessages, endIndex);
+        rendering = true;
+        try {
+            // Only replace the visible DOM. Never replace, truncate or copy the actual chat array.
+            $('#chat').empty().addClass('chat-navigator-active');
+            for (let index = startIndex; index < endIndex; index++) {
+                context.addOneMessage(messages[index], { forceId: index, scroll: false, showSwipes: false });
+            }
+            // The core marks the last rendered element as last_mes, even on historical pages.
+            if (endIndex < totalMessages) $('#chat .mes').removeClass('last_mes');
+            $('#chat').toggleClass('chat-navigator-historical', endIndex < totalMessages);
+            context.swipe?.refresh?.(true, false);
+            updateNavigatorInfo(startIndex, endIndex);
+            $('#chat').scrollTop(scrollToEnd ? $('#chat')[0].scrollHeight : 0);
+            return true;
+        } catch (error) {
+            console.error('[Chat Navigator] Render failed', error);
+            toastr.error('Не удалось отобразить страницу');
+            resetNavigatorState();
+            $('#chat').empty();
+            Promise.resolve(context.printMessages?.()).catch(console.error);
+            return false;
+        } finally {
+            rendering = false;
+        }
     }
 
     function updateNavigatorInfo(start, end) {
         const totalPages = Math.ceil(totalMessages / MESSAGES_PER_PAGE);
         currentPage = Math.floor(start / MESSAGES_PER_PAGE);
         
-        $('#nav-info-value').text(`${start + 1}-${end} / ${totalMessages}`);
+        $('#nav-info-value').text(`${totalMessages ? start + 1 : 0}-${end} / ${totalMessages}`);
         $('#nav-page-value').text(`${currentPage + 1} / ${totalPages}`);
         
         $('#nav-prev').prop('disabled', start === 0);
@@ -104,6 +94,7 @@
 
     function goToNextPage() {
         const startIndex = (currentPage + 1) * MESSAGES_PER_PAGE;
+        if (startIndex >= getAllMessages().length) return;
         const endIndex = startIndex + MESSAGES_PER_PAGE;
         displayMessageRange(startIndex, endIndex);
     }
@@ -119,14 +110,16 @@
     }
 
     function goToEnd() {
-        const startIndex = Math.max(0, totalMessages - MESSAGES_PER_PAGE);
-        displayMessageRange(startIndex, totalMessages);
+        totalMessages = getAllMessages().length;
+        const startIndex = Math.max(0, Math.floor((totalMessages - 1) / MESSAGES_PER_PAGE) * MESSAGES_PER_PAGE);
+        displayMessageRange(startIndex, totalMessages, true);
     }
 
     function goToMessage(messageNumber) {
+        totalMessages = getAllMessages().length;
         const messageIndex = messageNumber - 1;
         
-        if (messageIndex < 0 || messageIndex >= totalMessages) {
+        if (!Number.isInteger(messageIndex) || messageIndex < 0 || messageIndex >= totalMessages) {
             toastr.error(`Сообщение #${messageNumber} не существует`);
             return;
         }
@@ -135,10 +128,10 @@
         const startIndex = page * MESSAGES_PER_PAGE;
         const endIndex = startIndex + MESSAGES_PER_PAGE;
         
-        displayMessageRange(startIndex, endIndex);
+        if (!displayMessageRange(startIndex, endIndex)) return;
         
         setTimeout(() => {
-            const messageElement = $(`.mes[data-message-index="${messageIndex}"]`);
+            const messageElement = $(`#chat .mes[mesid="${messageIndex}"]`);
             if (messageElement.length) {
                 messageElement[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
                 messageElement.addClass('highlight-message');
@@ -153,49 +146,76 @@
 
     function activateNavigator() {
         if (isNavigatorActive) {
-            deactivateNavigator();
+            void deactivateNavigator();
             return;
         }
-        
-        const allMessages = getAllMessages();
-        if (!allMessages || allMessages.length === 0) {
+        if (!canNavigate()) return;
+        const context = SillyTavern.getContext();
+        if (!context.chat?.length) {
             toastr.warning('Нет сообщений для навигации');
             return;
         }
-        
-        originalMessages = [...allMessages];
-        totalMessages = originalMessages.length;
+        if (typeof context.addOneMessage !== 'function' || typeof context.printMessages !== 'function') {
+            toastr.error('Обновите SillyTavern: отсутствуют необходимые функции чата');
+            return;
+        }
+        totalMessages = context.chat.length;
         isNavigatorActive = true;
-        
         $('#navigator-controls').slideDown(200);
         $('#nav-power-btn').addClass('active');
         $('#nav-status').text('ВКЛ');
-        
         goToEnd();
-        
-        toastr.success('Навигатор активирован');
     }
 
-    function deactivateNavigator() {
-        if (!isNavigatorActive) return;
-        
+    function resetNavigatorState() {
         isNavigatorActive = false;
-        originalMessages = [];
-        
+        $('#chat').removeClass('chat-navigator-active chat-navigator-historical');
         $('#navigator-controls').slideUp(200);
         $('#nav-power-btn').removeClass('active');
         $('#nav-status').text('ВЫКЛ');
-        
-        toastr.info('Навигатор деактивирован - перезагружаю чат...');
-        
-        // Используем встроенную функцию SillyTavern для перезагрузки чата
+    }
+
+    async function deactivateNavigator({ force = false } = {}) {
+        if (!isNavigatorActive || rendering || (!force && !canNavigate())) return;
         const context = SillyTavern.getContext();
-        if (context && typeof context.reloadCurrentChat === 'function') {
-            context.reloadCurrentChat();
-        } else {
-            // Запасной вариант
-            location.reload();
+        resetNavigatorState();
+        rendering = true;
+        try {
+            // Restore the standard view from live in-memory messages without reloading from disk.
+            $('#chat').empty();
+            await context.printMessages();
+        } catch (error) {
+            console.error('[Chat Navigator] Restore failed', error);
+            toastr.error('Не удалось восстановить обычный вид чата');
+        } finally {
+            rendering = false;
         }
+    }
+
+    function setupChatEvents() {
+        const { eventSource, eventTypes } = SillyTavern.getContext();
+        if (!eventSource || !eventTypes) return;
+        const on = (name, callback) => {
+            if (eventTypes[name]) eventSource.on(eventTypes[name], callback);
+        };
+        on('CHAT_CHANGED', () => {
+            resetNavigatorState();
+            generationRunning = false;
+        });
+        on('GENERATION_STARTED', async (_type, _options, dryRun) => {
+            if (dryRun) return;
+            generationRunning = true;
+            if (isNavigatorActive) await deactivateNavigator({ force: true });
+        });
+        on('GENERATION_ENDED', () => { generationRunning = false; });
+        on('GENERATION_STOPPED', () => { generationRunning = false; });
+        // If a message is sent or removed by another extension, restore the normal view.
+        on('MESSAGE_SENT', async () => {
+            if (isNavigatorActive) await deactivateNavigator({ force: true });
+        });
+        on('MESSAGE_DELETED', async () => {
+            if (isNavigatorActive) await deactivateNavigator({ force: true });
+        });
     }
 
     // ========== СВОРАЧИВАНИЕ/РАЗВОРАЧИВАНИЕ ==========
@@ -351,6 +371,16 @@
     }
 
     function attachEventHandlers() {
+        // Structural operations can assume the full DOM. Keep text editing native.
+        document.addEventListener('click', event => {
+            if (!isNavigatorActive) return;
+            const target = event.target.closest?.('#chat .mes_edit_up, #chat .mes_edit_down, #chat .mes_edit_copy, #chat .mes_edit_delete');
+            if (!target) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            toastr.info('Для перемещения, копирования или удаления сообщения выключите навигатор');
+        }, true);
+
         // Сворачивание
         $('.nav-toggle-collapse').on('click', toggleCollapse);
         
@@ -387,7 +417,7 @@
         
         // Горячие клавиши
         $(document).on('keydown', (e) => {
-            if (!isNavigatorActive) return;
+            if (!isNavigatorActive || $(e.target).is('input, textarea, [contenteditable=true]')) return;
             
             if (e.ctrlKey && e.key === 'ArrowLeft') {
                 e.preventDefault();
@@ -441,6 +471,7 @@
         
         if ($('#chat').length) {
             createNavigatorUI();
+            setupChatEvents();
             console.log('✅ Chat Navigator loaded successfully');
         } else {
             console.error('❌ Chat Navigator: #chat element not found');
